@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Split Recorder</title>
+<style>
+  html,body{margin:0;height:100%;background:#000;overflow:hidden;font-family:-apple-system,system-ui,sans-serif;color:#fff}
+  /* exact 9:16 frame, centred; black bars around it get cropped away */
+  #frame{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
+         width:min(100vw,calc(100dvh*9/16));aspect-ratio:9/16;display:flex;flex-direction:column;background:#000}
+  #cam{flex:0 0 var(--top,50%);overflow:hidden;position:relative}
+  #cam video{width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
+  #chart{flex:1;position:relative}
+  #chart .tradingview-widget-container,#chart .tradingview-widget-container__widget{width:100%;height:100%}
+  #setup{position:fixed;inset:auto 12px calc(12px + env(safe-area-inset-bottom)) 12px;background:rgba(20,20,24,.94);
+         border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:10px;z-index:9;font-size:15px}
+  #setup input[type=text]{font-size:16px;padding:10px;border-radius:10px;border:1px solid #444;background:#111;color:#fff}
+  #setup button{font-size:16px;padding:12px;border-radius:10px;border:0;background:#2962ff;color:#fff;font-weight:600}
+  #setup .row{display:flex;gap:8px;align-items:center}
+  #setup small{color:#aaa;line-height:1.35}
+  #hint{position:fixed;top:calc(6px + env(safe-area-inset-top));left:0;right:0;text-align:center;font-size:11px;color:#555;z-index:8}
+</style>
+</head>
+<body>
+<div id="frame">
+  <div id="cam"><video id="v" autoplay playsinline muted></video></div>
+  <div id="chart"></div>
+</div>
+<div id="hint">Doppeltipp auf die Kamera = Einstellungen</div>
+
+<div id="setup">
+  <label>Symbol <input id="sym" type="text" autocapitalize="characters"></label>
+  <div class="row">Kamera-Anteil <input id="split" type="range" min="30" max="60" value="50" style="flex:1"><span id="splitv">50%</span></div>
+  <button id="go">Kamera an + Fertig</button>
+  <small>Danach: Kontrollzentrum → Bildschirmaufnahme lange drücken → <b>Mikrofon an</b> (DJI-Empfänger steckt im iPhone) → Aufnahme starten. Ins Chart tippen, scrollen, zeichnen – alles wird mit aufgenommen.</small>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const q = new URLSearchParams(location.search);
+let sym = q.get('s') || localStorage.sym || 'BINANCE:BTCUSDT';
+let split = +(localStorage.split || 50);
+$('sym').value = sym; $('split').value = split; applySplit();
+
+function applySplit(){ document.documentElement.style.setProperty('--top', split + '%'); $('splitv').textContent = split + '%'; }
+$('split').oninput = e => { split = +e.target.value; localStorage.split = split; applySplit(); };
+
+function loadChart(){
+  const box = $('chart'); box.innerHTML = '';
+  const c = document.createElement('div'); c.className = 'tradingview-widget-container';
+  c.innerHTML = '<div class="tradingview-widget-container__widget"></div>';
+  const s = document.createElement('script');
+  s.src = 'https://s3.tradingview.com/external-embedding/embed-widget-advanced-chart.js'; s.async = true;
+  s.text = JSON.stringify({autosize:true, symbol:sym, interval:'60', timezone:'Europe/Vienna', theme:'dark', style:'1',
+    locale:'de_DE', allow_symbol_change:true, hide_side_toolbar:false, hide_top_toolbar:false, save_image:false,
+    calendar:false, support_host:'https://www.tradingview.com'});
+  c.appendChild(s); box.appendChild(c);
+}
+
+async function startCam(){
+  try {
+    // video only: the microphone stays free for the iPhone screen recording (DJI)
+    const st = await navigator.mediaDevices.getUserMedia({video:{facingMode:'user', width:{ideal:1920}, height:{ideal:1080}}, audio:false});
+    $('v').srcObject = st;
+  } catch(e){ alert('Kamera nicht erlaubt: ' + e.message); }
+}
+
+$('go').onclick = async () => {
+  const ns = $('sym').value.trim().toUpperCase() || sym;
+  if (ns !== sym || !$('chart').firstChild){ sym = ns; localStorage.sym = sym; loadChart(); }
+  if (!$('v').srcObject) await startCam();
+  $('setup').style.display = 'none'; $('hint').style.display = 'none';
+};
+$('cam').ondblclick = () => { $('setup').style.display = 'flex'; };
+loadChart();
+</script>
+</body>
+</html>
