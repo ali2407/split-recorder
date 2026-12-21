@@ -1,0 +1,511 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
+<meta name="theme-color" content="#0e1714">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Fangbuch">
+<title>Fangbuch</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="lib/leaflet.css">
+<style>
+:root{--bg:#0d1613;--s1:#15211d;--s2:#1d2b26;--s3:#26362f;--tx:#e9f1ec;--mu:#93a89e;--ac:#3ddc97;--ac2:#f2b84b;--red:#ff6b5b;--r:18px;--nav:72px;--safe:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--tx);font:16px/1.35 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overscroll-behavior:none}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+input,textarea,select{font:inherit;color:var(--tx);background:var(--s2);border:1px solid var(--s3);border-radius:12px;padding:12px;width:100%}
+input:focus,textarea:focus{outline:2px solid var(--ac);border-color:transparent}
+.app{position:fixed;inset:0;display:flex;flex-direction:column}
+header{display:flex;align-items:center;gap:10px;padding:calc(env(safe-area-inset-top,0px) + 10px) 14px 10px;background:var(--bg);z-index:500}
+header h1{font-size:20px;margin:0;font-weight:800;letter-spacing:-.3px;flex:1}
+header h1 span{color:var(--ac)}
+.pill{display:flex;align-items:center;gap:6px;padding:7px 11px;border-radius:99px;background:var(--s2);font-size:13px;font-weight:600;color:var(--mu)}
+.pill.on{color:#06231a;background:var(--ac)}
+.dot{width:8px;height:8px;border-radius:50%;background:currentColor}
+.pill.on .dot{animation:pulse 1.6s infinite}
+@keyframes pulse{50%{opacity:.3}}
+main{flex:1;position:relative;overflow:hidden}
+.view{position:absolute;inset:0;overflow-y:auto;padding:4px 14px calc(var(--nav) + var(--safe) + 90px);display:none}
+.view.active{display:block}
+#v-map{padding:0}
+#map{position:absolute;inset:0;background:#1a2622}
+.cond{position:absolute;top:10px;left:10px;right:10px;z-index:400;background:rgba(13,22,19,.88);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border-radius:16px;padding:10px 12px;display:flex;gap:14px;overflow-x:auto;font-size:13px;scrollbar-width:none}
+.cond::-webkit-scrollbar{display:none}
+.cond div{white-space:nowrap;display:flex;flex-direction:column}
+.cond b{font-size:16px}
+.cond small{color:var(--mu)}
+.mapbtns{position:absolute;right:10px;bottom:calc(var(--nav) + var(--safe) + 100px);z-index:400;display:flex;flex-direction:column;gap:8px}
+.mbtn{width:48px;height:48px;border-radius:14px;background:rgba(13,22,19,.9);font-size:21px;display:grid;place-items:center;box-shadow:0 4px 14px #0007}
+.mbtn.on{background:var(--ac);color:#06231a}
+nav{position:fixed;left:0;right:0;bottom:0;height:calc(var(--nav) + var(--safe));padding-bottom:var(--safe);background:rgba(13,22,19,.96);border-top:1px solid var(--s2);display:flex;z-index:600}
+nav button{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:12px;font-weight:600;color:var(--mu)}
+nav button .i{font-size:22px}
+nav button.active{color:var(--ac)}
+nav .gap{flex:1.1}
+.fab{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--safe) + 22px);z-index:700;width:76px;height:76px;border-radius:50%;background:var(--ac);color:#06231a;font-weight:900;font-size:13px;display:flex;flex-direction:column;align-items:center;justify-content:center;box-shadow:0 8px 24px #3ddc9755,0 0 0 6px var(--bg)}
+.fab .i{font-size:28px;line-height:1}
+h2{font-size:22px;margin:14px 2px 10px;letter-spacing:-.3px}
+h3{font-size:15px;margin:22px 2px 10px;color:var(--mu);text-transform:uppercase;letter-spacing:.6px}
+.card{background:var(--s1);border-radius:var(--r);padding:14px;margin-bottom:10px}
+.catch{display:flex;gap:12px;align-items:center}
+.catch .fish{width:96px;flex:none}
+.catch .ph{width:64px;height:64px;border-radius:12px;object-fit:cover;flex:none}
+.catch .meta{flex:1;min-width:0}
+.catch .t{font-weight:800;font-size:17px}
+.catch .s{color:var(--mu);font-size:13px;margin-top:2px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.chip{font-size:12px;padding:4px 8px;border-radius:99px;background:var(--s2);color:var(--mu);white-space:nowrap}
+.chip.g{background:#3ddc9722;color:var(--ac)}
+.day{font-size:13px;color:var(--mu);font-weight:700;margin:18px 4px 8px}
+.empty{text-align:center;color:var(--mu);padding:50px 20px}
+.empty .fish{width:180px;opacity:.6}
+/* sheet */
+.sheet-bg{position:fixed;inset:0;background:#000a;z-index:900;opacity:0;pointer-events:none;transition:.2s}
+.sheet-bg.open{opacity:1;pointer-events:auto}
+.sheet{position:fixed;left:0;right:0;bottom:0;max-height:92vh;z-index:901;background:var(--bg);border-radius:24px 24px 0 0;transform:translateY(105%);transition:transform .28s cubic-bezier(.2,.8,.2,1);display:flex;flex-direction:column}
+.sheet.open{transform:none}
+.sh-head{display:flex;align-items:center;gap:10px;padding:14px 16px 8px}
+.sh-head h2{margin:0;flex:1;font-size:20px}
+.sh-x{width:38px;height:38px;border-radius:50%;background:var(--s2);font-size:18px}
+.steps{display:flex;gap:6px;padding:0 16px 8px}
+.steps i{flex:1;height:4px;border-radius:4px;background:var(--s3)}
+.steps i.on{background:var(--ac)}
+.sh-body{overflow-y:auto;padding:6px 16px 16px}
+.sh-foot{padding:10px 16px calc(var(--safe) + 14px);display:flex;gap:10px;border-top:1px solid var(--s2)}
+.btn{flex:1;padding:16px;border-radius:16px;font-weight:800;font-size:17px;background:var(--s2)}
+.btn.p{background:var(--ac);color:#06231a}
+.btn.d{background:#ff6b5b22;color:var(--red)}
+.btn:disabled{opacity:.4}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.opt{background:var(--s1);border-radius:16px;padding:10px 8px 12px;text-align:center;border:2px solid transparent;font-weight:700}
+.opt .fish{width:100%;height:auto;display:block}
+.opt.sel{border-color:var(--ac);background:#3ddc9714}
+.opt .e{font-size:32px;display:block;margin:6px 0 4px}
+.bgrid{grid-template-columns:1fr 1fr 1fr}
+.row{display:flex;gap:10px;margin-bottom:12px}
+.row>*{flex:1}
+label.l{display:block;font-size:13px;color:var(--mu);font-weight:700;margin:14px 2px 6px}
+.toggle{display:flex;background:var(--s2);border-radius:14px;padding:4px}
+.toggle button{flex:1;padding:12px;border-radius:11px;font-weight:700;color:var(--mu)}
+.toggle button.sel{background:var(--s3);color:var(--tx)}
+.photo{display:flex;align-items:center;justify-content:center;gap:8px;height:120px;border:2px dashed var(--s3);border-radius:16px;color:var(--mu);font-weight:700;overflow:hidden;position:relative}
+.photo img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.condbox{background:var(--s1);border-radius:16px;padding:12px;font-size:14px;display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.condbox div small{display:block;color:var(--mu);font-size:12px}
+.hero{display:flex;align-items:center;gap:12px;background:var(--s1);border-radius:16px;padding:10px 12px;margin-bottom:6px}
+.hero .fish{width:110px}
+.hero b{font-size:19px}
+/* stats */
+.kpis{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.kpi{background:var(--s1);border-radius:16px;padding:14px}
+.kpi b{font-size:26px;display:block;letter-spacing:-.5px}
+.kpi small{color:var(--mu);font-size:13px}
+.bar{display:flex;align-items:center;gap:10px;margin:8px 0}
+.bar .lb{width:132px;flex:none;font-size:14px;font-weight:600;display:flex;align-items:center;gap:6px}
+.bar .lb .fish{width:48px}
+.bar .tr{flex:1;height:22px;background:var(--s2);border-radius:8px;overflow:hidden}
+.bar .fl{height:100%;border-radius:8px;background:var(--ac)}
+.bar .n{width:30px;text-align:right;font-weight:800}
+.hours{display:flex;align-items:flex-end;gap:3px;height:120px;padding-top:10px}
+.hours div{flex:1;background:var(--ac);border-radius:4px 4px 0 0;min-height:2px;opacity:.9}
+.hours div.z{background:var(--s3)}
+.hlab{display:flex;justify-content:space-between;color:var(--mu);font-size:11px;margin-top:4px}
+.seg{display:flex;gap:6px;margin:6px 0 4px}
+.seg button{padding:8px 14px;border-radius:99px;background:var(--s2);font-weight:700;font-size:14px;color:var(--mu)}
+.seg button.sel{background:var(--tx);color:var(--bg)}
+table{width:100%;border-collapse:collapse;font-size:14px}
+td{padding:9px 4px;border-bottom:1px solid var(--s2)}
+td:last-child{text-align:right;color:var(--mu)}
+.toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 70px);transform:translateX(-50%) translateY(-20px);background:var(--tx);color:var(--bg);padding:12px 18px;border-radius:14px;font-weight:700;z-index:2000;opacity:0;transition:.25s;pointer-events:none;max-width:90vw;text-align:center}
+.toast.show{opacity:1;transform:translateX(-50%)}
+.leaflet-popup-content-wrapper{background:var(--s1);color:var(--tx);border-radius:14px}
+.leaflet-popup-tip{background:var(--s1)}
+.leaflet-popup-content{margin:12px 14px;font-size:14px}
+.pop .fish{width:130px;display:block}
+.pop button{margin-top:8px;padding:8px 12px;border-radius:10px;background:var(--ac);color:#06231a;font-weight:800;width:100%}
+.mk{width:34px;height:34px;border-radius:50%;border:3px solid #0d1613;display:grid;place-items:center;font-weight:900;font-size:13px;color:#0d1613;box-shadow:0 3px 10px #0008}
+.me{width:20px;height:20px;border-radius:50%;background:#4aa8ff;border:3px solid #fff;box-shadow:0 0 0 6px #4aa8ff44}
+.leaflet-control-layers{background:var(--s1)!important;color:var(--tx);border:0!important;border-radius:12px!important}
+.leaflet-control-attribution{font-size:9px;background:#0d1613aa!important;color:#9aa!important}
+.leaflet-control-attribution a{color:#bcc!important}
+.small{font-size:13px;color:var(--mu)}
+.linkbtn{color:var(--ac);font-weight:700;padding:6px 0}
+.leaflet-control-layers-toggle{background-image:none!important;display:grid!important;place-items:center;font-size:20px}.leaflet-control-layers-toggle::after{content:"🛰️"}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <h1>Fang<span>buch</span></h1>
+    <button class="pill" id="gpsPill"><span class="dot"></span><span id="gpsTxt">GPS aus</span></button>
+  </header>
+  <main>
+    <section class="view active" id="v-map">
+      <div id="map"></div>
+      <div class="cond" id="condBar"><div><small>Bedingungen</small><b>…</b></div></div>
+      <div class="mapbtns">
+        <button class="mbtn" id="btnWake" title="Bildschirm anlassen">🔆</button>
+        <button class="mbtn" id="btnCenter" title="Auf mich zentrieren">◎</button>
+      </div>
+    </section>
+    <section class="view" id="v-list"></section>
+    <section class="view" id="v-stats"></section>
+  </main>
+  <nav>
+    <button data-v="map" class="active"><span class="i">🗺️</span>Karte</button>
+    <button data-v="list"><span class="i">📋</span>Fänge</button>
+    <div class="gap"></div>
+    <button data-v="stats"><span class="i">📊</span>Statistik</button>
+    <button id="navMore"><span class="i">⚙️</span>Daten</button>
+  </nav>
+  <button class="fab" id="fab"><span class="i">＋</span>FANG</button>
+</div>
+
+<div class="sheet-bg" id="sheetBg"></div>
+<div class="sheet" id="sheet"></div>
+<div class="toast" id="toast"></div>
+<input type="file" id="photoIn" accept="image/*" capture="environment" hidden>
+<input type="file" id="importIn" accept="application/json" hidden>
+
+<script src="lib/leaflet.js"></script>
+<script src="fish.js"></script>
+<script>
+/* ---------- constants ---------- */
+const BAITS_DEFAULT = [
+  ['Gummifisch','🐠'],['Wobbler','🎏'],['Spinner','🌀'],['Blinker','✨'],['Köderfisch','🐟'],['Tauwurm','🪱'],
+  ['Made','🐛'],['Mais','🌽'],['Boilie','🟤'],['Brot','🍞'],['Pellet','⚫'],['Jig / Dropshot','🎯']
+];
+const WMO = {0:['☀️','Klar'],1:['🌤️','Meist klar'],2:['⛅','Teils bewölkt'],3:['☁️','Bedeckt'],45:['🌫️','Nebel'],48:['🌫️','Raureifnebel'],
+  51:['🌦️','Niesel'],53:['🌦️','Niesel'],55:['🌦️','Niesel'],56:['🌧️','Gefr. Niesel'],57:['🌧️','Gefr. Niesel'],61:['🌧️','Regen'],63:['🌧️','Regen'],65:['🌧️','Starkregen'],
+  66:['🌧️','Eisregen'],67:['🌧️','Eisregen'],71:['🌨️','Schnee'],73:['🌨️','Schnee'],75:['🌨️','Starker Schnee'],77:['🌨️','Schneegriesel'],
+  80:['🌦️','Schauer'],81:['🌦️','Schauer'],82:['⛈️','Starke Schauer'],85:['🌨️','Schneeschauer'],86:['🌨️','Schneeschauer'],95:['⛈️','Gewitter'],96:['⛈️','Gewitter'],99:['⛈️','Gewitter']};
+const DIRS=['N','NO','O','SO','S','SW','W','NW'];
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmtT=ts=>new Date(ts).toLocaleTimeString('de-AT',{hour:'2-digit',minute:'2-digit'});
+const fmtD=ts=>new Date(ts).toLocaleDateString('de-AT',{weekday:'long',day:'numeric',month:'long'});
+const dKey=ts=>{const d=new Date(ts);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');};
+const lsGet=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}};
+const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('show');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('show'),2200);}
+
+/* ---------- IndexedDB ---------- */
+let db; const catches=[];
+function openDB(){return new Promise((res,rej)=>{const r=indexedDB.open('fangbuch',1);r.onupgradeneeded=()=>r.result.createObjectStore('catches',{keyPath:'id'});r.onsuccess=()=>{db=r.result;res()};r.onerror=()=>rej(r.error);});}
+const tx=(mode)=>db.transaction('catches',mode).objectStore('catches');
+function dbAll(){return new Promise(res=>{const r=tx('readonly').getAll();r.onsuccess=()=>res(r.result||[]);r.onerror=()=>res([]);});}
+function dbPut(c){return new Promise((res,rej)=>{const r=tx('readwrite').put(c);r.onsuccess=res;r.onerror=()=>rej(r.error);});}
+function dbDel(id){return new Promise(res=>{const r=tx('readwrite').delete(id);r.onsuccess=res;r.onerror=res;});}
+
+/* ---------- conditions ---------- */
+function moon(ts){const syn=29.530588853, ref=Date.UTC(2000,0,6,18,14);let a=((ts-ref)/864e5)%syn;if(a<0)a+=syn;const f=a/syn;
+  const names=[['🌑','Neumond'],['🌒','zun. Sichel'],['🌓','Erstes Viertel'],['🌔','zun. Mond'],['🌕','Vollmond'],['🌖','abn. Mond'],['🌗','Letztes Viertel'],['🌘','abn. Sichel']];
+  const i=Math.round(f*8)%8;return{age:+a.toFixed(1),icon:names[i][0],name:names[i][1],illum:Math.round((1-Math.cos(2*Math.PI*f))/2*100)};}
+async function getConditions(lat,lng,ts){
+  const d=new Date(ts), day=dKey(ts), prev=dKey(ts-864e5);
+  const out={fetched:Date.now()};
+  try{
+    const u=`https://api.open-meteo.com/v1/forecast?latitude=${lat.toFixed(4)}&longitude=${lng.toFixed(4)}&hourly=temperature_2m,surface_pressure,wind_speed_10m,wind_direction_10m,cloud_cover,precipitation,weather_code&daily=sunrise,sunset&timezone=Europe%2FVienna&start_date=${prev}&end_date=${day}`;
+    const j=await (await fetch(u)).json();
+    const idx=24+d.getHours();
+    const H=j.hourly;
+    if(H&&H.time&&H.time.length>idx){
+      out.temp=H.temperature_2m[idx];out.pressure=Math.round(H.surface_pressure[idx]);
+      const p3=H.surface_pressure[idx-3];out.pTrend=+(H.surface_pressure[idx]-p3).toFixed(1);
+      out.wind=Math.round(H.wind_speed_10m[idx]);out.windDir=DIRS[Math.round(H.wind_direction_10m[idx]/45)%8];
+      out.cloud=H.cloud_cover[idx];out.precip=H.precipitation[idx];out.code=H.weather_code[idx];
+      if(j.daily){out.sunrise=j.daily.sunrise[1]?.slice(11);out.sunset=j.daily.sunset[1]?.slice(11);}
+    }
+  }catch(e){}
+  try{
+    const u=`https://flood-api.open-meteo.com/v1/flood?latitude=${lat.toFixed(4)}&longitude=${lng.toFixed(4)}&daily=river_discharge&start_date=${prev}&end_date=${day}`;
+    const j=await (await fetch(u)).json();
+    if(j.daily&&j.daily.river_discharge){const q=j.daily.river_discharge;out.discharge=Math.round(q[1]??q[0]);if(q[0]!=null&&q[1]!=null)out.qTrend=Math.round(q[1]-q[0]);}
+  }catch(e){}
+  out.moon=moon(ts);
+  out.ok=out.temp!=null;
+  return out;
+}
+async function getPlace(lat,lng){
+  try{const j=await (await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lng}&zoom=15&accept-language=de`)).json();
+    const a=j.address||{};return a.hamlet||a.village||a.suburb||a.town||a.city_district||a.city||a.municipality||'';}catch(e){return ''}
+}
+const trendTxt=t=>t==null?'':t>1?'↑ steigend':t<-1?'↓ fallend':'→ stabil';
+const trendKey=t=>t==null?null:t>1?'steigend':t<-1?'fallend':'stabil';
+
+/* ---------- map & gps ---------- */
+let map, meMarker, accCircle, trackLine, catchLayer, pos=null, watchId=null, follow=true, wakeLock=null, liveCond=null, lastCondAt=0;
+let track=lsGet('track-'+dKey(Date.now()),[]);
+function initMap(){
+  const start=lsGet('lastPos',[48.32,14.05]);
+  map=L.map('map',{zoomControl:false,attributionControl:true}).setView(start,lsGet('lastPos')?15:9);
+  const osm=L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'});
+  const sat=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,attribution:'© Esri'});
+  sat.addTo(map);
+  L.control.layers({'Satellit':sat,'Karte':osm},null,{position:'topright'}).addTo(map);
+  // move layer control below condition bar
+  document.querySelector('.leaflet-top.leaflet-right').style.marginTop='78px';
+  catchLayer=L.layerGroup().addTo(map);
+  trackLine=L.polyline(track,{color:'#4aa8ff',weight:4,opacity:.7,dashArray:'2 8',lineCap:'round'}).addTo(map);
+  map.on('dragstart',()=>{follow=false;$('#btnCenter').classList.remove('on');});
+}
+function startGPS(){
+  if(!('geolocation' in navigator)){toast('GPS nicht verfügbar');return;}
+  if(watchId!=null)return;
+  $('#gpsTxt').textContent='Suche…';
+  watchId=navigator.geolocation.watchPosition(onPos,err=>{
+    $('#gpsTxt').textContent=err.code===1?'GPS verweigert':'GPS Fehler';$('#gpsPill').classList.remove('on');
+    if(err.code===1){toast('Bitte Standortzugriff erlauben');stopGPS();}
+  },{enableHighAccuracy:true,maximumAge:5000,timeout:30000});
+  lsSet('gpsOn',true);
+}
+function stopGPS(){if(watchId!=null)navigator.geolocation.clearWatch(watchId);watchId=null;$('#gpsPill').classList.remove('on');$('#gpsTxt').textContent='GPS aus';lsSet('gpsOn',false);}
+function onPos(p){
+  const {latitude:lat,longitude:lng,accuracy:acc}=p.coords;
+  pos={lat,lng,acc,ts:Date.now()};
+  $('#gpsPill').classList.add('on');$('#gpsTxt').textContent='±'+Math.round(acc)+' m';
+  const ll=[lat,lng];
+  if(!meMarker){meMarker=L.marker(ll,{icon:L.divIcon({className:'',html:'<div class="me"></div>',iconSize:[20,20],iconAnchor:[10,10]}),zIndexOffset:1000}).addTo(map);
+    accCircle=L.circle(ll,{radius:acc,color:'#4aa8ff',weight:1,fillOpacity:.12}).addTo(map);map.setView(ll,16);}
+  else{meMarker.setLatLng(ll);accCircle.setLatLng(ll).setRadius(acc);if(follow)map.panTo(ll,{animate:true});}
+  lsSet('lastPos',ll);
+  // track (only reasonably accurate points, every 15m)
+  if(acc<60){const last=track[track.length-1];if(!last||map.distance(last,ll)>15){track.push([+lat.toFixed(6),+lng.toFixed(6)]);trackLine.setLatLngs(track);lsSet('track-'+dKey(Date.now()),track);}}
+  if(Date.now()-lastCondAt>15*60e3){lastCondAt=Date.now();refreshLiveCond();}
+}
+async function refreshLiveCond(){
+  const c=pos||{lat:map.getCenter().lat,lng:map.getCenter().lng};
+  const [cond,place]=await Promise.all([getConditions(c.lat,c.lng,Date.now()),getPlace(c.lat,c.lng)]);
+  liveCond=cond;liveCond.place=place;renderCondBar();
+}
+function renderCondBar(){
+  const c=liveCond;if(!c)return;
+  const w=WMO[c.code]||['🌡️',''];
+  let h=`<div><small>${esc(c.place||'Ort')}</small><b>${w[0]} ${c.temp!=null?Math.round(c.temp)+'°':'–'}</b></div>`;
+  h+=`<div><small>Luftdruck</small><b>${c.pressure??'–'}</b><small>${trendTxt(c.pTrend)}</small></div>`;
+  h+=`<div><small>Wind</small><b>${c.wind??'–'} km/h</b><small>${c.windDir||''}</small></div>`;
+  if(c.discharge!=null)h+=`<div><small>Abfluss Donau</small><b>${c.discharge} m³/s</b><small>${c.qTrend>0?'↑':c.qTrend<0?'↓':'→'} ${c.qTrend!=null?Math.abs(c.qTrend):''}</small></div>`;
+  h+=`<div><small>Mond</small><b>${c.moon.icon}</b><small>${c.moon.name}</small></div>`;
+  if(c.sunset)h+=`<div><small>Sonne</small><b>${c.sunrise}</b><small>bis ${c.sunset}</small></div>`;
+  $('#condBar').innerHTML=h;
+}
+async function toggleWake(){
+  if(wakeLock){wakeLock.release();wakeLock=null;$('#btnWake').classList.remove('on');toast('Bildschirm darf wieder ausgehen');return;}
+  try{wakeLock=await navigator.wakeLock.request('screen');$('#btnWake').classList.add('on');toast('Bildschirm bleibt an – Tracking läuft weiter');
+    wakeLock.addEventListener('release',()=>{wakeLock=null;$('#btnWake').classList.remove('on');});}
+  catch(e){toast('Bildschirm-Anlassen nicht unterstützt');}
+}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&$('#btnWake').classList.contains('on')&&!wakeLock)toggleWake();});
+
+function renderMarkers(){
+  catchLayer.clearLayers();
+  for(const c of catches){
+    const f=FISH[c.species]||FISH.sonstige;
+    const m=L.marker([c.lat,c.lng],{icon:L.divIcon({className:'',html:`<div class="mk" style="background:${f.color}">${f.name[0]}</div>`,iconSize:[34,34],iconAnchor:[17,17]})});
+    m.bindPopup(`<div class="pop">${fishSVG(c.species)}<b>${esc(fishName(c))}</b>${c.length?' · '+c.length+' cm':''}<br><span class="small">${esc(c.bait)} · ${new Date(c.ts).toLocaleDateString('de-AT')} ${fmtT(c.ts)}</span><button onclick="openDetail('${c.id}')">Details</button></div>`);
+    catchLayer.addLayer(m);
+  }
+}
+const fishName=c=>c.species==='sonstige'&&c.otherName?c.otherName:(FISH[c.species]||FISH.sonstige).name;
+
+/* ---------- views ---------- */
+function show(v){
+  document.querySelectorAll('.view').forEach(e=>e.classList.toggle('active',e.id==='v-'+v));
+  document.querySelectorAll('nav button[data-v]').forEach(b=>b.classList.toggle('active',b.dataset.v===v));
+  if(v==='map')setTimeout(()=>map.invalidateSize(),50);
+  if(v==='list')renderList();if(v==='stats')renderStats();
+}
+function catchCard(c){
+  const w=c.cond&&WMO[c.cond.code];
+  return `<div class="card catch" onclick="openDetail('${c.id}')">
+    ${c.photo?`<img class="ph" src="${c.photo}" alt="">`:fishSVG(c.species)}
+    <div class="meta"><div class="t">${esc(fishName(c))}${c.length?` <span style="color:var(--ac)">${c.length} cm</span>`:''}${c.weight?` <span class="small">${c.weight} kg</span>`:''}</div>
+    <div class="s">${fmtT(c.ts)} · ${esc(c.bait||'–')}${c.spot?' · '+esc(c.spot):''}</div>
+    <div class="chips">${w?`<span class="chip">${w[0]} ${Math.round(c.cond.temp)}°</span>`:''}${c.cond&&c.cond.pTrend!=null?`<span class="chip">${c.cond.pressure} hPa ${trendTxt(c.cond.pTrend).split(' ')[0]}</span>`:''}${c.released?'<span class="chip g">zurückgesetzt</span>':'<span class="chip">entnommen</span>'}</div></div></div>`;
+}
+function renderList(){
+  const el=$('#v-list');
+  if(!catches.length){el.innerHTML=`<h2>Fänge</h2><div class="empty">${fishSVG('hecht')}<p>Noch keine Fänge.<br>Tipp unten auf <b>＋ FANG</b>, sobald einer am Haken war. Petri Heil! 🎣</p></div>`;return;}
+  const sorted=[...catches].sort((a,b)=>b.ts-a.ts);let h='<h2>Fänge</h2>',cur='';
+  for(const c of sorted){const k=dKey(c.ts);if(k!==cur){cur=k;const n=sorted.filter(x=>dKey(x.ts)===k).length;h+=`<div class="day">${fmtD(c.ts)} · ${n} ${n===1?'Fisch':'Fische'}</div>`;}h+=catchCard(c);}
+  el.innerHTML=h;
+}
+
+/* ---------- stats ---------- */
+let statRange='all';
+function bars(entries,max,labelFn){return entries.map(([k,n])=>`<div class="bar"><div class="lb">${labelFn(k)}</div><div class="tr"><div class="fl" style="width:${Math.max(4,n/max*100)}%"></div></div><div class="n">${n}</div></div>`).join('');}
+function countBy(arr,fn){const m={};for(const x of arr){const k=fn(x);if(k==null||k==='')continue;m[k]=(m[k]||0)+1;}return Object.entries(m).sort((a,b)=>b[1]-a[1]);}
+function renderStats(){
+  const el=$('#v-stats');
+  const now=Date.now();
+  const list=catches.filter(c=>statRange==='all'||(statRange==='today'?dKey(c.ts)===dKey(now):c.ts>now-30*864e5));
+  let h=`<h2>Statistik</h2><div class="seg">${[['today','Heute'],['30','30 Tage'],['all','Gesamt']].map(([k,l])=>`<button class="${statRange===k?'sel':''}" onclick="statRange='${k}';renderStats()">${l}</button>`).join('')}</div>`;
+  if(!list.length){el.innerHTML=h+`<div class="empty">Noch keine Daten für diesen Zeitraum.</div>`;return;}
+  const bySp=countBy(list,c=>c.species), byBait=countBy(list,c=>c.bait), bySpot=countBy(list,c=>c.spot);
+  const biggest=list.filter(c=>c.length).sort((a,b)=>b.length-a.length)[0];
+  const days=new Set(list.map(c=>dKey(c.ts))).size;
+  h+=`<div class="kpis"><div class="kpi"><b>${list.length}</b><small>Fische</small></div><div class="kpi"><b>${bySp.length}</b><small>Arten</small></div>
+  <div class="kpi"><b>${biggest?biggest.length+' cm':'–'}</b><small>${biggest?'Größter: '+esc(fishName(biggest)):'Größter Fisch'}</small></div>
+  <div class="kpi"><b>${byBait[0]?esc(byBait[0][0]):'–'}</b><small>Top-Köder</small></div>
+  <div class="kpi"><b>${(list.length/days).toFixed(1)}</b><small>Fische / Angeltag</small></div>
+  <div class="kpi"><b>${Math.round(list.filter(c=>c.released).length/list.length*100)}%</b><small>zurückgesetzt</small></div></div>`;
+  h+=`<h3>Nach Fischart</h3><div class="card">${bars(bySp,bySp[0][1],k=>`${fishSVG(k)}${FISH[k]?FISH[k].name:k}`)}</div>`;
+  h+=`<h3>Nach Köder</h3><div class="card">${bars(byBait,byBait[0][1],k=>esc(k))}</div>`;
+  const hrs=Array(24).fill(0);list.forEach(c=>hrs[new Date(c.ts).getHours()]++);const hm=Math.max(...hrs);
+  const bestH=hrs.indexOf(hm);
+  h+=`<h3>Nach Uhrzeit</h3><div class="card"><div class="small">Beste Stunde: <b style="color:var(--tx)">${bestH}–${bestH+1} Uhr</b></div><div class="hours">${hrs.map(n=>`<div class="${n?'':'z'}" style="height:${n?n/hm*100:2}%"></div>`).join('')}</div><div class="hlab"><span>0</span><span>6</span><span>12</span><span>18</span><span>23</span></div></div>`;
+  if(bySpot.length)h+=`<h3>Nach Spot</h3><div class="card">${bars(bySpot.slice(0,8),bySpot[0][1],k=>esc(k))}</div>`;
+  // best bait per species
+  h+=`<h3>Bester Köder je Art</h3><div class="card"><table>`;
+  for(const [sp] of bySp){const bb=countBy(list.filter(c=>c.species===sp),c=>c.bait)[0];const big=list.filter(c=>c.species===sp&&c.length).sort((a,b)=>b.length-a.length)[0];
+    h+=`<tr><td><b>${FISH[sp]?FISH[sp].name:sp}</b></td><td>${bb?esc(bb[0])+' ('+bb[1]+'×)':'–'}${big?' · max '+big.length+' cm':''}</td></tr>`;}
+  h+=`</table></div>`;
+  const byP=countBy(list,c=>c.cond&&trendKey(c.cond.pTrend));
+  if(byP.length)h+=`<h3>Luftdruck beim Biss</h3><div class="card">${bars(byP,byP[0][1],k=>({steigend:'↑ steigend',fallend:'↓ fallend',stabil:'→ stabil'}[k]))}</div>`;
+  const byM=countBy(list,c=>c.cond&&c.cond.moon&&c.cond.moon.icon+' '+c.cond.moon.name);
+  if(byM.length)h+=`<h3>Mondphase</h3><div class="card">${bars(byM,byM[0][1],k=>k)}</div>`;
+  el.innerHTML=h;
+}
+
+/* ---------- sheet ---------- */
+function openSheet(html){$('#sheet').innerHTML=html;$('#sheet').classList.add('open');$('#sheetBg').classList.add('open');}
+function closeSheet(){$('#sheet').classList.remove('open');$('#sheetBg').classList.remove('open');}
+$('#sheetBg').onclick=closeSheet;
+
+let draft=null;
+function baits(){return lsGet('baits',BAITS_DEFAULT);}
+function newCatch(){
+  const p=pos&&Date.now()-pos.ts<120e3?pos:null;
+  const c=p||{lat:map.getCenter().lat,lng:map.getCenter().lng,acc:null};
+  draft={id:'c'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),ts:Date.now(),lat:c.lat,lng:c.lng,acc:c.acc,posSrc:p?'gps':'map',
+    species:null,bait:lsGet('lastBait',null),length:'',weight:'',released:true,notes:'',waterTemp:'',photo:null,spot:'',cond:null,_step:0,_new:true};
+  // fetch conditions in background
+  getConditions(draft.lat,draft.lng,draft.ts).then(c=>{if(draft){draft.cond=c;if(draft._step===2)renderStep();}});
+  getPlace(draft.lat,draft.lng).then(pl=>{if(draft&&!draft.spot){draft.spot=pl;draft.place=pl;if(draft._step===2){const i=$('#fSpot');if(i&&!i.value)i.value=pl;}}});
+  renderStep();
+}
+function stepHead(title){
+  return `<div class="sh-head"><h2>${title}</h2><button class="sh-x" onclick="closeSheet()">✕</button></div><div class="steps">${[0,1,2].map(i=>`<i class="${i<=draft._step?'on':''}"></i>`).join('')}</div>`;
+}
+function renderStep(){
+  const d=draft;
+  if(d._step===0){
+    openSheet(stepHead(d._new?'Welcher Fisch?':'Fisch ändern')+`<div class="sh-body"><div class="grid">${SPECIES_ORDER.map(id=>`<button class="opt ${d.species===id?'sel':''}" onclick="pickSpecies('${id}')">${fishSVG(id)}${FISH[id].name}</button>`).join('')}</div>
+      ${d.posSrc==='map'?`<p class="small" style="margin-top:12px">⚠️ Kein aktuelles GPS – Fang wird auf die Kartenmitte gesetzt.</p>`:''}</div>`);
+  } else if(d._step===1){
+    const B=baits();
+    openSheet(stepHead('Welcher Köder?')+`<div class="sh-body"><div class="hero">${fishSVG(d.species)}<b>${FISH[d.species].name}</b></div>
+      <div class="grid bgrid">${B.map(([n,e])=>`<button class="opt ${d.bait===n?'sel':''}" onclick="pickBait(this.dataset.n)" data-n="${esc(n)}"><span class="e">${e}</span>${esc(n)}</button>`).join('')}
+      <button class="opt" onclick="addBait()"><span class="e">＋</span>Eigener</button></div></div>
+      <div class="sh-foot"><button class="btn" onclick="draft._step=0;renderStep()">Zurück</button></div>`);
+  } else {
+    const c=d.cond, w=c&&WMO[c.code];
+    openSheet(stepHead('Details')+`<div class="sh-body">
+      <div class="hero">${fishSVG(d.species)}<div><b>${FISH[d.species].name}</b><div class="small">${esc(d.bait||'–')} · ${fmtT(d.ts)}</div></div></div>
+      ${d.species==='sonstige'?`<label class="l">Welche Art?</label><input id="fOther" value="${esc(d.otherName||'')}" placeholder="z.B. Rotauge, Schied…">`:''}
+      <div class="row" style="margin-top:12px"><div><label class="l">Länge (cm)</label><input id="fLen" type="number" inputmode="decimal" value="${d.length}" placeholder="z.B. 68"></div>
+      <div><label class="l">Gewicht (kg)</label><input id="fW" type="number" inputmode="decimal" step="0.1" value="${d.weight}" placeholder="z.B. 2.4"></div></div>
+      <div class="toggle"><button class="${d.released?'sel':''}" onclick="setRel(true)">🔄 Zurückgesetzt</button><button class="${!d.released?'sel':''}" onclick="setRel(false)">🧺 Entnommen</button></div>
+      <label class="l">Foto</label><div class="photo" onclick="$('#photoIn').click()">${d.photo?`<img src="${d.photo}">`:'📷 Foto aufnehmen'}</div>
+      <label class="l">Spot</label><input id="fSpot" value="${esc(d.spot)}" placeholder="Name des Platzes">
+      <label class="l">Wassertemperatur (°C, optional)</label><input id="fWT" type="number" inputmode="decimal" step="0.5" value="${d.waterTemp}" placeholder="z.B. 5.5">
+      <label class="l">Notizen</label><textarea id="fN" rows="2" placeholder="Tiefe, Montage, Biss…">${esc(d.notes)}</textarea>
+      <label class="l">Automatisch erfasst</label>
+      <div class="condbox">${c?(c.ok?`<div><small>Wetter</small>${w?w[0]+' '+w[1]:''} ${Math.round(c.temp)}°C</div><div><small>Luftdruck</small>${c.pressure} hPa ${trendTxt(c.pTrend)}</div>
+        <div><small>Wind</small>${c.wind} km/h ${c.windDir}</div>${c.discharge!=null?`<div><small>Abfluss</small>${c.discharge} m³/s</div>`:''}`:`<div><small>Wetter</small>offline – wird nachgeladen</div>`)+
+        `<div><small>Mond</small>${c.moon.icon} ${c.moon.name}</div>`:'<div><small>Wetter</small>lädt…</div>'}
+        <div><small>Position</small>${d.posSrc==='gps'?'GPS ±'+Math.round(d.acc)+' m':d.posSrc==='map'?'Kartenmitte':'gespeichert'}</div></div>
+      </div>
+      <div class="sh-foot">${d._new?`<button class="btn" onclick="saveFields();draft._step=1;renderStep()">Zurück</button>`:`<button class="btn d" onclick="delCatch('${d.id}')">Löschen</button>`}<button class="btn p" onclick="saveCatch()">${d._new?'Speichern ✓':'Speichern'}</button></div>`);
+  }
+}
+function pickSpecies(id){draft.species=id;draft._step=draft._new?1:2;renderStep();}
+function pickBait(n){draft.bait=n;lsSet('lastBait',n);draft._step=2;renderStep();}
+function addBait(){const n=prompt('Name des Köders:');if(!n)return;const B=baits();if(!B.find(b=>b[0]===n)){B.push([n.trim(),'🎣']);lsSet('baits',B);}pickBait(n.trim());}
+function setRel(v){saveFields();draft.released=v;renderStep();}
+function saveFields(){const g=id=>{const e=$(id);return e?e.value:undefined};
+  if(g('#fLen')!==undefined){draft.length=g('#fLen');draft.weight=g('#fW');draft.spot=g('#fSpot');draft.waterTemp=g('#fWT');draft.notes=g('#fN');}
+  if(g('#fOther')!==undefined)draft.otherName=g('#fOther');}
+$('#photoIn').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;saveFields();
+  try{draft.photo=await compress(f,1280,.78);renderStep();}catch(err){toast('Foto konnte nicht geladen werden');}};
+function compress(file,max,q){return new Promise((res,rej)=>{const img=new Image();const url=URL.createObjectURL(file);img.onload=()=>{const s=Math.min(1,max/Math.max(img.width,img.height));
+  const cv=document.createElement('canvas');cv.width=Math.round(img.width*s);cv.height=Math.round(img.height*s);cv.getContext('2d').drawImage(img,0,0,cv.width,cv.height);URL.revokeObjectURL(url);res(cv.toDataURL('image/jpeg',q));};img.onerror=rej;img.src=url;});}
+async function saveCatch(){
+  saveFields();
+  const num=v=>v===''||v==null?null:+String(v).replace(',','.');
+  const c={...draft};delete c._step;delete c._new;
+  c.length=num(c.length);c.weight=num(c.weight);c.waterTemp=num(c.waterTemp);c.spot=(c.spot||'').trim();
+  const isNew=draft._new;
+  try{await dbPut(c);}catch(e){toast('Speichern fehlgeschlagen');return;}
+  const i=catches.findIndex(x=>x.id===c.id);if(i>=0)catches[i]=c;else catches.push(c);
+  draft=null;closeSheet();renderMarkers();renderList();
+  if(isNew){toast(`🎣 ${fishName(c)} gespeichert! Petri Heil!`);if(navigator.vibrate)navigator.vibrate([40,40,80]);}else toast('Gespeichert');
+  if(document.querySelector('#v-stats.active'))renderStats();
+}
+function openDetail(id){
+  const c=catches.find(x=>x.id===id);if(!c)return;map.closePopup();
+  draft={...c,length:c.length??'',weight:c.weight??'',waterTemp:c.waterTemp??'',_step:2,_new:false,posSrc:'saved'};
+  renderStep();
+  // offer to change species
+  setTimeout(()=>{const h=$('#sheet .hero');if(h){h.style.cursor='pointer';h.onclick=()=>{saveFields();draft._step=0;renderStep();};}},0);
+}
+async function delCatch(id){if(!confirm('Diesen Fang wirklich löschen?'))return;await dbDel(id);const i=catches.findIndex(x=>x.id===id);if(i>=0)catches.splice(i,1);
+  draft=null;closeSheet();renderMarkers();renderList();if(document.querySelector('#v-stats.active'))renderStats();toast('Gelöscht');}
+
+/* ---------- data / backup ---------- */
+function openData(){
+  const est=catches.reduce((s,c)=>s+(c.photo?c.photo.length:0)+600,0);
+  openSheet(`<div class="sh-head"><h2>Daten & Backup</h2><button class="sh-x" onclick="closeSheet()">✕</button></div><div class="sh-body">
+   <div class="card"><b>${catches.length} Fänge</b> gespeichert auf diesem Handy (~${(est/1e6).toFixed(1)} MB).<p class="small">Alles bleibt lokal im Browser. Exportiere ab und zu ein Backup – beim Löschen der Browserdaten wären die Fänge sonst weg.</p></div>
+   <div class="row"><button class="btn p" onclick="exportData()">⬇️ Backup exportieren</button></div>
+   <div class="row"><button class="btn" onclick="$('#importIn').click()">⬆️ Backup importieren</button></div>
+   <div class="row"><button class="btn" onclick="exportCSV()">📄 Tabelle (CSV)</button></div>
+   <h3>Strecke heute</h3><div class="card small">${track.length} GPS-Punkte · ${trackKm()} km<br><button class="linkbtn" onclick="clearTrack()">Strecke von heute löschen</button></div>
+   <h3>Köder-Liste</h3><div class="card small">${baits().map(b=>esc(b[1]+' '+b[0])).join(' · ')}<br><button class="linkbtn" onclick="if(confirm('Köderliste zurücksetzen?')){localStorage.removeItem('baits');openData()}">Auf Standard zurücksetzen</button></div>
+   <p class="small" style="text-align:center;margin-top:20px">Wetter: Open-Meteo · Abfluss: GloFAS via Open-Meteo · Orte: OpenStreetMap</p></div>`);
+}
+function trackKm(){let d=0;for(let i=1;i<track.length;i++)d+=map.distance(track[i-1],track[i]);return (d/1000).toFixed(2);}
+function clearTrack(){track=[];lsSet('track-'+dKey(Date.now()),[]);trackLine.setLatLngs([]);openData();}
+function download(name,data,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type}));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500);}
+function exportData(){download(`fangbuch-${dKey(Date.now())}.json`,JSON.stringify({app:'fangbuch',v:1,exported:new Date().toISOString(),baits:baits(),catches}),'application/json');}
+function exportCSV(){
+  const cols=['datum','zeit','art','koeder','laenge_cm','gewicht_kg','zurueckgesetzt','spot','lat','lng','lufttemp','luftdruck','druck_trend','wind_kmh','wind_richtung','abfluss_m3s','wassertemp','mond','notizen'];
+  const rows=[...catches].sort((a,b)=>a.ts-b.ts).map(c=>{const k=c.cond||{};return [dKey(c.ts),fmtT(c.ts),fishName(c),c.bait,c.length,c.weight,c.released?'ja':'nein',c.spot,c.lat.toFixed(6),c.lng.toFixed(6),k.temp,k.pressure,trendKey(k.pTrend),k.wind,k.windDir,k.discharge,c.waterTemp,k.moon&&k.moon.name,c.notes]
+    .map(v=>`"${String(v??'').replace(/"/g,'""')}"`).join(';');});
+  download(`fangbuch-${dKey(Date.now())}.csv`,'\ufeff'+cols.join(';')+'\n'+rows.join('\n'),'text/csv');
+}
+$('#importIn').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
+  try{const j=JSON.parse(await f.text());const list=j.catches||[];let n=0;for(const c of list){if(c&&c.id&&c.lat!=null){await dbPut(c);const i=catches.findIndex(x=>x.id===c.id);if(i>=0)catches[i]=c;else{catches.push(c);n++;}}}
+    if(j.baits)lsSet('baits',j.baits);renderMarkers();renderList();closeSheet();toast(`${n} neue Fänge importiert`);}catch(err){toast('Datei nicht lesbar');}};
+
+/* backfill conditions that were missing (offline at the river) */
+async function backfill(){
+  for(const c of catches){if((!c.cond||!c.cond.ok)&&navigator.onLine&&Date.now()-c.ts<80*864e5){const k=await getConditions(c.lat,c.lng,c.ts);if(k.ok){c.cond=k;await dbPut(c);}}}
+}
+
+/* ---------- boot ---------- */
+document.querySelectorAll('nav button[data-v]').forEach(b=>b.onclick=()=>show(b.dataset.v));
+$('#navMore').onclick=openData;
+$('#fab').onclick=newCatch;
+$('#gpsPill').onclick=()=>watchId==null?startGPS():(confirm('GPS-Tracking stoppen?')&&stopGPS());
+$('#btnCenter').onclick=()=>{follow=true;$('#btnCenter').classList.add('on');if(pos)map.setView([pos.lat,pos.lng],Math.max(map.getZoom(),16));else startGPS();};
+$('#btnWake').onclick=toggleWake;
+window.addEventListener('online',()=>{backfill();refreshLiveCond();});
+(async()=>{
+  initMap();
+  try{await openDB();catches.push(...await dbAll());}catch(e){toast('Speicher nicht verfügbar');}
+  renderMarkers();
+  if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();
+  if(lsGet('gpsOn',true))startGPS();
+  $('#btnCenter').classList.add('on');
+  refreshLiveCond();lastCondAt=Date.now();
+  backfill();
+  if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+})();
+</script>
+</body>
+</html>
